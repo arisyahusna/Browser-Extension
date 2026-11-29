@@ -1,33 +1,23 @@
 import React from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { CheckCheck, Inbox } from 'lucide-react';
 import { Badge, Button, Card, EmptyState } from '@sebenarnya/design-system';
 import { useAifa } from '../context/AifaContext';
 import { NotificationItem } from '../types/aifa';
 import { NotificationTypeIcon } from './DashboardHeader';
+import { DashboardNavigate, caseAnchorId } from './dashboardTypes';
 
 interface DashboardNotificationsProps {
-  onSwitchTab: (tab: 'requests') => void;
+  onSwitchTab: DashboardNavigate;
 }
 
 export const DashboardNotifications: React.FC<DashboardNotificationsProps> = ({ onSwitchTab }) => {
-  const {
-    notifications,
-    markNotificationAsRead,
-    markAllNotificationsAsRead,
-    unreadNotificationCount,
-    submittedRequests,
-    openEmailPreview,
-  } = useAifa();
+  const { notifications, markNotificationAsRead, markAllNotificationsAsRead, unreadNotificationCount } = useAifa();
 
+  // Open the incoming case on the Requests page.
   const handleNotificationClick = (item: NotificationItem) => {
     markNotificationAsRead(item.id);
     if (item.relatedRequestId) {
-      const req = submittedRequests.find((r) => r.id === item.relatedRequestId);
-      if (req && req.status === 'Completed') {
-        openEmailPreview(req);
-        return;
-      }
-      onSwitchTab('requests');
+      onSwitchTab('requests', caseAnchorId(item.relatedRequestId));
     }
   };
 
@@ -37,11 +27,11 @@ export const DashboardNotifications: React.FC<DashboardNotificationsProps> = ({ 
       <div className="flex flex-row md:flex-col items-end md:items-start justify-between gap-group pt-8">
         <div className="flex flex-col gap-text">
           <div className="flex items-center gap-inline">
-            <h1 className="text-heading-lg text-foreground">Activity & Review Notifications</h1>
+            <h1 className="text-heading-lg text-foreground">Incoming Case Notifications</h1>
             {unreadNotificationCount > 0 && <Badge className="self-center">{unreadNotificationCount} New</Badge>}
           </div>
           <p className="text-body text-muted-foreground">
-            Real-time updates regarding fact-checking inquiries and browser extension status.
+            Alerts for every claim users report through the AIFA browser extension.
           </p>
         </div>
 
@@ -57,9 +47,9 @@ export const DashboardNotifications: React.FC<DashboardNotificationsProps> = ({ 
         {notifications.length === 0 ? (
           <Card variant="raised">
             <EmptyState
-              icon={Bell}
-              title="No Notifications"
-              description="You are all caught up! Updates about your submitted requests will appear here."
+              icon={Inbox}
+              title="No Incoming Cases"
+              description="You are all caught up. When a user submits a report from the extension, it will appear here."
             />
           </Card>
         ) : (
@@ -90,7 +80,7 @@ export const DashboardNotifications: React.FC<DashboardNotificationsProps> = ({ 
                 {item.referenceNumber && (
                   <div className="mt-4 flex items-center gap-inline">
                     <Badge size="sm" className="self-center">Ref: {item.referenceNumber}</Badge>
-                    <span className="text-caption text-foreground underline underline-offset-4">View details →</span>
+                    <span className="text-caption text-foreground underline underline-offset-4">Open case →</span>
                   </div>
                 )}
               </div>

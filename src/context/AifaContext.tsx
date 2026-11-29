@@ -41,6 +41,8 @@ const AifaContext = createContext<AifaContextType | undefined>(undefined);
 
 // One sign-in for the extension and the dashboard. (Key name kept so existing sessions survive.)
 const SESSION_KEY = 'aifa_dashboard_session';
+const ADMIN_NOTIFICATIONS_KEY = 'aifa_admin_notifications';
+const USER_NOTIFICATIONS_KEY = 'aifa_user_notifications';
 
 /** "arisya.husna@x.com" → "Arisya Husna"; the demo address keeps its seeded display name. */
 const nameFromEmail = (email: string) => {
@@ -111,12 +113,17 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
   const [currentRequest, setCurrentRequest] = useState<FactCheckRequest | null>(null);
 
-  // Notifications (Stage 5)
+  // Admin notifications for the Sebenarnya.my dashboard: one per incoming case.
+  // Stored under a new key so older user-side notifications saved in the browser are not shown to admins.
   const [notifications, setNotifications] = useState<NotificationItem[]>(() => {
-    const saved = localStorage.getItem('aifa_notifications');
+    const saved = localStorage.getItem(ADMIN_NOTIFICATIONS_KEY);
     return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
   });
-  const [activeToastNotification, setActiveToastNotification] = useState<NotificationItem | null>(null);
+  // User notifications for the extension popup: one per progress update the admin makes on the user's case.
+  const [userNotifications, setUserNotifications] = useState<NotificationItem[]>(() => {
+    const saved = localStorage.getItem(USER_NOTIFICATIONS_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
   const [emailPreviewRequest, setEmailPreviewRequest] = useState<FactCheckRequest | null>(null);
 
   // Article detection
@@ -162,8 +169,12 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [submittedRequests]);
 
   useEffect(() => {
-    localStorage.setItem('aifa_notifications', JSON.stringify(notifications));
+    localStorage.setItem(ADMIN_NOTIFICATIONS_KEY, JSON.stringify(notifications));
   }, [notifications]);
+
+  useEffect(() => {
+    localStorage.setItem(USER_NOTIFICATIONS_KEY, JSON.stringify(userNotifications));
+  }, [userNotifications]);
 
   // Automatically detect news article when on an article detail route
   const detectedArticle = useMemo<DetectedArticleInfo | null>(() => {
@@ -575,7 +586,20 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
           lastUpdated: 'Just now',
         };
 
+        // Alert the Sebenarnya.my admin dashboard that a new case has arrived.
+        const incomingCaseNotification: NotificationItem = {
+          id: `notif-${Date.now()}`,
+          title: 'New Incoming Case',
+          message: `${newRequest.sourcePlatform} · "${newRequest.claimText}"`,
+          relatedRequestId: newRequest.id,
+          referenceNumber: newRequest.referenceNumber,
+          timestamp: newRequest.timestamp,
+          isRead: false,
+          type: 'case_submitted',
+        };
+
         setSubmittedRequests((prev) => [newRequest, ...prev]);
+        setNotifications((prev) => [incomingCaseNotification, ...prev]);
         setCurrentRequest(newRequest);
         setIsSubmittingRequest(false);
         setPanelView('request_confirmation');
@@ -605,25 +629,25 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Presenter Demo Controls: Advance Request Status (Stage 5)
   const advanceRequestStatus = useCallback(
     (requestId: string, newStatus: 'Under Review' | 'Completed') => {
-      let targetReq: FactCheckRequest | undefined;
+      const targetReq = submittedRequests.find((r) => r.id === requestId);
+      if (!targetReq || targetReq.status === newStatus) return;
+
+      const updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       setSubmittedRequests((prev) =>
-        prev.map((r) => {
-          if (r.id === requestId) {
-            const updated: FactCheckRequest = {
-              ...r,
-              status: newStatus,
-              lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              reviewOutcome:
-                newStatus === 'Completed'
-                  ? 'Official Sebenarnya.my Clarification Published: Fictional RM500 administrative levy refuted by Ministry of Finance records.'
-                  : undefined,
-            };
-            targetReq = updated;
-            return updated;
-          }
-          return r;
-        })
+        prev.map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: newStatus,
+                lastUpdated: updatedAt,
+                reviewOutcome:
+                  newStatus === 'Completed'
+                    ? 'Official Sebenarnya.my Clarification Published: Fictional RM500 administrative levy refuted by Ministry of Finance records.'
+                    : undefined,
+              }
+            : r
+        )
       );
 
       // If current open request matches, update it too
@@ -643,28 +667,24 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
       }
 
-      // If marked Completed, generate Notification and Email preview according to preferences
-      if (newStatus === 'Completed' && targetReq) {
-        const notifItem: NotificationItem = {
-          id: `notif-${Date.now()}`,
-          title: 'AIFA Fact-Check Update',
-          message: `Your fact-check request ${targetReq.referenceNumber} has been completed and verified.`,
-          relatedRequestId: targetReq.id,
-          referenceNumber: targetReq.referenceNumber,
-          timestamp: 'Just now',
-          isRead: false,
-          type: 'request_completed',
-        };
+      // Tell the submitting user about every admin progress update in the popup's notification list.
+      const isCompleted = newStatus === 'Completed';
+      const userNotification: NotificationItem = {
+        id: `user-notif-${Date.now()}`,
+        title: isCompleted ? 'Fact-check completed' : 'Your report is under review',
+        message: isCompleted
+          ? `Sebenarnya.my has finished reviewing "${targetReq.title}". Open your report to see the outcome.`
+          : `The Sebenarnya.my team has started checking "${targetReq.title}".`,
+        relatedRequestId: targetReq.id,
+        referenceNumber: targetReq.referenceNumber,
+        timestamp: updatedAt,
+        isRead: false,
+        type: isCompleted ? 'request_completed' : 'request_review',
+      };
 
-        setNotifications((prev) => [notifItem, ...prev]);
-
-        // Trigger in-app browser notification toast if enabled
-        if (notificationPreferences.browserNotifications) {
-          setActiveToastNotification(notifItem);
-        }
-      }
+      setUserNotifications((prev) => [userNotification, ...prev]);
     },
-    [currentRequest, notificationPreferences.browserNotifications]
+    [submittedRequests, currentRequest]
   );
 
   const clearDemoRequests = useCallback(() => {
@@ -675,7 +695,9 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('aifa_user_profile');
     localStorage.removeItem('aifa_verification_history');
     localStorage.removeItem('aifa_fact_check_requests');
-    localStorage.removeItem('aifa_notifications');
+    localStorage.removeItem('aifa_notifications'); // legacy key
+    localStorage.removeItem(ADMIN_NOTIFICATIONS_KEY);
+    localStorage.removeItem(USER_NOTIFICATIONS_KEY);
     localStorage.removeItem('aifa_onboarding_completed');
     clearSession();
 
@@ -683,6 +705,7 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setVerificationHistory(INITIAL_HISTORY);
     setSubmittedRequests(INITIAL_REQUESTS);
     setNotifications(INITIAL_NOTIFICATIONS);
+    setUserNotifications([]);
     setIsOnboardingCompleted(false);
     resetVerification();
   }, [resetVerification, clearSession]);
@@ -696,10 +719,6 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const markAllNotificationsAsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  }, []);
-
-  const dismissToastNotification = useCallback(() => {
-    setActiveToastNotification(null);
   }, []);
 
   const openEmailPreview = useCallback((req: FactCheckRequest) => {
@@ -717,6 +736,20 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const unreadNotificationCount = useMemo(() => {
     return notifications.filter((n) => !n.isRead).length;
   }, [notifications]);
+
+  // User (popup) notifications
+  const markUserNotificationAsRead = useCallback((id: string) => {
+    setUserNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+  }, []);
+
+  const markAllUserNotificationsAsRead = useCallback(() => {
+    setUserNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  }, []);
+
+  const unreadUserNotificationCount = useMemo(
+    () => userNotifications.filter((n) => !n.isRead).length,
+    [userNotifications]
+  );
 
   const isHighlighted =
     (isArticleHovered || isButtonHovered || activeHoveredPostId !== null) &&
@@ -788,8 +821,10 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unreadNotificationCount,
       markNotificationAsRead,
       markAllNotificationsAsRead,
-      activeToastNotification,
-      dismissToastNotification,
+      userNotifications,
+      unreadUserNotificationCount,
+      markUserNotificationAsRead,
+      markAllUserNotificationsAsRead,
       emailPreviewRequest,
       openEmailPreview,
       closeEmailPreview,
@@ -860,8 +895,10 @@ export const AifaProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unreadNotificationCount,
       markNotificationAsRead,
       markAllNotificationsAsRead,
-      activeToastNotification,
-      dismissToastNotification,
+      userNotifications,
+      unreadUserNotificationCount,
+      markUserNotificationAsRead,
+      markAllUserNotificationsAsRead,
       emailPreviewRequest,
       openEmailPreview,
       closeEmailPreview,

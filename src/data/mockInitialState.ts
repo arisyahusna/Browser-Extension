@@ -63,13 +63,14 @@ export const INITIAL_REQUESTS: FactCheckRequest[] = [
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-001',
-    title: 'AIFA Extension Connected',
-    message: 'Your Sebenarnya.my account has been linked to the AIFA browser extension.',
-    relatedRequestId: '',
-    referenceNumber: '',
-    timestamp: '11 Nov 2026, 10:00 AM',
+    title: 'New Incoming Case',
+    message:
+      'Malaysia News Daily · "All adult citizens will soon be required to remit an annual administrative contribution of RM500 to a newly designated national registry fund."',
+    relatedRequestId: 'req-init-1',
+    referenceNumber: 'AIFA-DEMO-001',
+    timestamp: '11 Nov 2026, 2:50 PM',
     isRead: false,
-    type: 'system',
+    type: 'case_submitted',
   },
 ];
 

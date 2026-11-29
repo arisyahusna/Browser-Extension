@@ -7,7 +7,6 @@ import { AIFASignInModal } from '../../extension/options/AIFASignInModal';
 import { AIFAOnboardingModal } from '../../extension/options/AIFAOnboardingModal';
 import { AIFAEmailPreviewModal } from '../../extension/email/AIFAEmailPreviewModal';
 import { AIFASettingsModal } from '../../extension/options/AIFASettingsModal';
-import { AIFANotificationToast } from '../../extension/content/AIFANotificationToast';
 
 export const BrowserShell: React.FC = () => {
   return (
@@ -23,9 +22,6 @@ export const BrowserShell: React.FC = () => {
 
       {/* Layer 3: Website Content Area (Scrolls independently) */}
       <BrowserContent />
-
-      {/* Stage 5: In-App Browser Notification Toast */}
-      <AIFANotificationToast />
 
       {/* Stage 5 Modals */}
       <AIFASignInModal />

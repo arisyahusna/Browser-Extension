@@ -6,4 +6,7 @@ export const DASHBOARD_SECTION_IDS = {
   preferences: 'dashboard-preferences-section',
 } as const;
 
+/** Anchor id of a case card on the Requests page, so a notification can jump straight to it. */
+export const caseAnchorId = (requestId: string) => `dashboard-case-${requestId}`;
+
 export type DashboardNavigate = (tab: DashboardTab, sectionId?: string) => void;

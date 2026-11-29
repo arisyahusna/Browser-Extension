@@ -10,6 +10,11 @@ import {
   Inbox,
   BotMessageSquare,
   Search,
+  Bell,
+  BellOff,
+  CheckCheck,
+  CheckCircle,
+  Clock,
 } from 'lucide-react';
 import {
   Alert,
@@ -31,13 +36,14 @@ import { AIFAUserGuideContent, GUIDE_STEP_COUNT } from '../shared/AIFAUserGuideC
 import { AssessmentLabel } from '../shared/AssessmentLabel';
 import { ExtensionSurface } from '../shared/ExtensionSurface';
 import { FactCheckRequestStatus } from '../../types/social';
+import { NotificationItem } from '../../types/aifa';
 
 interface AIFAToolbarPopupProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-type PopupView = 'main' | 'history' | 'chat' | 'settings' | 'guide';
+type PopupView = 'main' | 'history' | 'notifications' | 'chat' | 'settings' | 'guide';
 
 const ASSESSMENT_WORDS = {
   supported: 'Supported',
@@ -69,6 +75,10 @@ export const AIFAToolbarPopup: React.FC<AIFAToolbarPopupProps> = ({ isOpen, onCl
     isExtensionEnabled,
     toggleExtension,
     isSignedIn,
+    userNotifications,
+    unreadUserNotificationCount,
+    markUserNotificationAsRead,
+    markAllUserNotificationsAsRead,
   } = useAifa();
 
   const [view, setView] = useState<PopupView>('main');
@@ -257,6 +267,86 @@ export const AIFAToolbarPopup: React.FC<AIFAToolbarPopupProps> = ({ isOpen, onCl
       </div>
     );
   };
+
+  // A notification opens its report in Submission History, already expanded.
+  const openNotification = (item: NotificationItem) => {
+    markUserNotificationAsRead(item.id);
+    clearHistorySearch();
+    setExpandedRequestId(item.relatedRequestId || null);
+    setView('history');
+  };
+
+  const renderNotificationsView = () => (
+    <div className="flex flex-col">
+      <div className="px-16 pb-8 flex items-center gap-inline">
+        <IconButton icon={ArrowLeft} label="Back to main popup" size="icon-sm" onClick={() => setView('main')} />
+        <h3 className="text-label text-foreground">Notifications</h3>
+        {unreadUserNotificationCount > 0 && (
+          <Button
+            variant="quiet"
+            size="sm"
+            icon={CheckCheck}
+            onClick={markAllUserNotificationsAsRead}
+            className="ml-auto"
+          >
+            Mark all as read
+          </Button>
+        )}
+      </div>
+
+      {userNotifications.length === 0 ? (
+        <Card variant="raised" size="sm" className="mx-12 mb-12">
+          <EmptyState
+            icon={BellOff}
+            title="No updates yet"
+            description="When Sebenarnya.my reviews a claim you reported, its progress will show up here."
+          />
+        </Card>
+      ) : (
+        <ul className="px-12 pb-12 flex flex-col gap-8">
+          {userNotifications.map((item) => {
+            const isCompleted = item.type === 'request_completed';
+            return (
+              <li key={item.id}>
+                {/* A clickable notification row: the design system has no list-item component. */}
+                <button
+                  type="button"
+                  onClick={() => openNotification(item)}
+                  className={`w-full text-left p-card-sm rounded-card flex items-start gap-12 transition-colors duration-fast ease-out cursor-pointer ${
+                    item.isRead ? 'bg-card hover:bg-muted-strong' : 'bg-card border border-foreground hover:bg-muted-strong'
+                  }`}
+                >
+                  <div
+                    className={`size-avatar-sm rounded-full bg-muted flex items-center justify-center shrink-0 ${
+                      isCompleted ? 'text-success' : 'text-foreground'
+                    }`}
+                  >
+                    <Icon icon={isCompleted ? CheckCircle : Clock} />
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    <div className="flex items-start justify-between gap-inline">
+                      <p className={item.isRead ? 'text-body-sm text-text-secondary' : 'text-label-sm text-foreground'}>
+                        {item.title}
+                      </p>
+                      {!item.isRead && (
+                        <span className="mt-6 size-dot rounded-full bg-foreground shrink-0">
+                          <span className="sr-only">Unread</span>
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-caption text-muted-foreground line-clamp-2">{item.message}</p>
+                    <p className="text-caption text-muted-foreground">
+                      {item.referenceNumber} · {item.timestamp}
+                    </p>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 
   const clearHistorySearch = () => {
     setHistorySearchDraft('');
@@ -461,13 +551,39 @@ export const AIFAToolbarPopup: React.FC<AIFAToolbarPopupProps> = ({ isOpen, onCl
             {/* Account strip */}
             <Card variant="raised" size="sm" className="mx-12 mb-12 flex flex-row items-center justify-between gap-inline">
               {userProfile.isConnected ? (
-                <div className="flex items-center gap-inline min-w-0">
-                  <span className="size-dot rounded-full bg-foreground shrink-0" />
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-label-sm text-foreground truncate">{userProfile.name}</span>
-                    <span className="text-caption text-muted-foreground truncate">{userProfile.email}</span>
+                <>
+                  <div className="flex items-center gap-inline min-w-0">
+                    <span className="size-dot rounded-full bg-foreground shrink-0" />
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-label-sm text-foreground truncate">{userProfile.name}</span>
+                      <span className="text-caption text-muted-foreground truncate">{userProfile.email}</span>
+                    </div>
                   </div>
-                </div>
+
+                  {/* Notification bell: progress updates from Sebenarnya.my on the user's reports */}
+                  <div className="relative shrink-0">
+                    <IconButton
+                      icon={Bell}
+                      label={
+                        unreadUserNotificationCount > 0
+                          ? `Notifications, ${unreadUserNotificationCount} unread`
+                          : 'Notifications'
+                      }
+                      title="Notifications"
+                      size="icon-sm"
+                      variant={view === 'notifications' ? 'filled' : 'outline'}
+                      onClick={() => setView(view === 'notifications' ? 'main' : 'notifications')}
+                    />
+                    {unreadUserNotificationCount > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-4 -right-4 min-w-badge-sm h-badge-sm px-badge-x-sm rounded-badge bg-primary text-primary-foreground text-caption flex items-center justify-center pointer-events-none"
+                      >
+                        {unreadUserNotificationCount > 9 ? '9+' : unreadUserNotificationCount}
+                      </span>
+                    )}
+                  </div>
+                </>
               ) : (
                 <>
                   <div className="flex items-center gap-inline text-label-sm text-destructive">
@@ -490,7 +606,11 @@ export const AIFAToolbarPopup: React.FC<AIFAToolbarPopupProps> = ({ isOpen, onCl
 
             {/* Body */}
             <div className="max-h-[60vh] overflow-y-auto">
-              {view === 'main' ? renderMainView() : renderHistoryView()}
+              {view === 'main'
+                ? renderMainView()
+                : view === 'notifications'
+                ? renderNotificationsView()
+                : renderHistoryView()}
             </div>
 
             {/* Footer: Settings + User Guide + Chatbot (icon only), all opening inside the popup */}

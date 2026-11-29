@@ -73,6 +73,11 @@ export interface VerificationHistoryRecord {
   result: VerificationResult;
 }
 
+/**
+ * Admin side (Sebenarnya.my dashboard): 'case_submitted' when a user submits a report.
+ * User side (extension popup bell): 'request_review' and 'request_completed'
+ * when the admin moves the user's report forward.
+ */
 export interface NotificationItem {
   id: string;
   title: string;
@@ -81,7 +86,7 @@ export interface NotificationItem {
   referenceNumber: string;
   timestamp: string;
   isRead: boolean;
-  type: 'request_completed' | 'request_review' | 'system';
+  type: 'case_submitted' | 'request_review' | 'request_completed' | 'system';
 }
 
 export interface UserProfile {
@@ -189,13 +194,17 @@ export interface AifaContextType {
   clearDemoRequests: () => void;
   resetAllDemoData: () => void;
   
-  // Notifications
+  // Admin notifications (dashboard): incoming cases
   notifications: NotificationItem[];
   unreadNotificationCount: number;
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
-  activeToastNotification: NotificationItem | null;
-  dismissToastNotification: () => void;
+
+  // User notifications (extension popup): progress updates on the user's own reports
+  userNotifications: NotificationItem[];
+  unreadUserNotificationCount: number;
+  markUserNotificationAsRead: (id: string) => void;
+  markAllUserNotificationsAsRead: () => void;
   
   // Email Preview
   emailPreviewRequest: FactCheckRequest | null;

@@ -4,18 +4,17 @@ import {
   BellOff,
   CheckCheck,
   ChevronDown,
-  Clock,
+  Inbox,
   LogIn,
   LogOut,
   Settings,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react';
 import { Avatar, Badge, Button, EmptyState, Icon, IconButton } from '@sebenarnya/design-system';
 import { useAifa } from '../context/AifaContext';
 import { NotificationItem } from '../types/aifa';
 import { ExtensionSurface } from '../extension/shared/ExtensionSurface';
-import { DASHBOARD_SECTION_IDS, DashboardNavigate, DashboardTab } from './dashboardTypes';
+import { DASHBOARD_SECTION_IDS, DashboardNavigate, DashboardTab, caseAnchorId } from './dashboardTypes';
 
 interface DashboardHeaderProps {
   activeTab: DashboardTab;
@@ -37,14 +36,10 @@ const getInitials = (name: string) => {
   return initials || 'U';
 };
 
-/** Notification type mark: completed reviews take the success colour; the rest stay neutral. */
+/** Notification type mark: incoming cases show an inbox; system notices a bell. */
 export const NotificationTypeIcon: React.FC<{ type: NotificationItem['type'] }> = ({ type }) => (
-  <div
-    className={`size-avatar rounded-full bg-muted flex items-center justify-center shrink-0 ${
-      type === 'request_completed' ? 'text-success' : 'text-foreground'
-    }`}
-  >
-    <Icon icon={type === 'request_completed' ? ShieldCheck : type === 'request_review' ? Clock : Bell} />
+  <div className="size-avatar rounded-full bg-muted text-foreground flex items-center justify-center shrink-0">
+    <Icon icon={type === 'case_submitted' ? Inbox : Bell} />
   </div>
 );
 
@@ -63,8 +58,6 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ activeTab, onN
     unreadNotificationCount,
     markNotificationAsRead,
     markAllNotificationsAsRead,
-    submittedRequests,
-    openEmailPreview,
   } = useAifa();
 
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
@@ -103,17 +96,12 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ activeTab, onN
     setOpenMenu((current) => (current === menu ? null : menu));
   };
 
-  // Same behaviour as clicking an item on the full Notifications page.
+  // Same behaviour as clicking an item on the full Notifications page: open the incoming case.
   const handleNotificationClick = (item: NotificationItem) => {
     markNotificationAsRead(item.id);
     setOpenMenu(null);
     if (item.relatedRequestId) {
-      const req = submittedRequests.find((r) => r.id === item.relatedRequestId);
-      if (req && req.status === 'Completed') {
-        openEmailPreview(req);
-        return;
-      }
-      onNavigate('requests');
+      onNavigate('requests', caseAnchorId(item.relatedRequestId));
     }
   };
 
@@ -192,7 +180,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({ activeTab, onN
                     <EmptyState
                       icon={BellOff}
                       title="You're all caught up"
-                      description="Updates about your fact-check inquiries will appear here."
+                      description="New cases submitted by users will appear here."
                     />
                   ) : (
                     <ul className="aifa-menu-list overflow-y-auto px-8 flex flex-col gap-4">

@@ -3,6 +3,7 @@ import { FileQuestion, Mail, ShieldCheck, Check } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Icon } from '@sebenarnya/design-system';
 import { useAifa } from '../context/AifaContext';
 import { RequestStatusBadge } from './RequestStatusBadge';
+import { caseAnchorId } from './dashboardTypes';
 
 type StepState = 'completed' | 'active' | 'upcoming';
 
@@ -73,7 +74,7 @@ export const DashboardRequests: React.FC = () => {
             const review = getStepState(req.status, 'Under Review');
 
             return (
-              <Card key={req.id} variant="raised">
+              <Card key={req.id} id={caseAnchorId(req.id)} variant="raised" className="scroll-mt-24">
                 {/* Header: Ref Number & Status */}
                 <div className="flex flex-row sm:flex-col items-center sm:items-start justify-between gap-12">
                   <div className="flex flex-col gap-2">
